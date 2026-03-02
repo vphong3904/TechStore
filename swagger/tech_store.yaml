@@ -1,0 +1,1213 @@
+openapi: 3.0.3
+info:
+  title: TechStore API
+  version: 1.1.0
+  description: RESTful API for TechStore ecommerce platform
+
+servers:
+  - url: http://localhost:3000/api/v1
+
+tags:
+  - name: Auth
+  - name: Users
+  - name: Addresses
+  - name: Categories
+  - name: Products
+  - name: Reviews
+  - name: Cart
+  - name: Coupons
+  - name: Orders
+  - name: Payments
+  - name: Returns
+
+components:
+  schemas:
+    ErrorResponse:
+      type: object
+      example:
+        success: false
+        error:
+          code: INVALID_PASSWORD
+          message: Email hoặc mật khẩu không đúng
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    UnauthorizedError:
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    ForbiddenError:
+      description: Forbidden
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    NotFoundError:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+paths:
+  # ─────────────────────────────────────────
+  # AUTH
+  # ─────────────────────────────────────────
+
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              name: Phong
+              email: phong@gmail.com
+              password: 123456
+      responses:
+        "201":
+          description: User created
+        "409":
+          description: Email already exists
+          content:
+            application/json:
+              example:
+                success: false
+                error:
+                  code: EMAIL_EXISTS
+                  message: Email đã được sử dụng
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              email: phong@gmail.com
+              password: 123456
+      responses:
+        "200":
+          description: Login success
+          content:
+            application/json:
+              example:
+                success: true
+                data:
+                  accessToken: eyJhbGci...
+                  refreshToken: eyJhbGci...
+                  expiresIn: 900
+        "401":
+          description: Invalid email or password
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Logout — invalidate refresh token
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              refreshToken: eyJhbGci...
+      responses:
+        "200":
+          description: Logged out successfully
+
+  /auth/refresh-token:
+    post:
+      tags: [Auth]
+      summary: Get new access token using refresh token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              refreshToken: eyJhbGci...
+      responses:
+        "200":
+          description: New access token issued
+          content:
+            application/json:
+              example:
+                success: true
+                data:
+                  accessToken: eyJhbGci...
+                  expiresIn: 900
+        "401":
+          description: Refresh token invalid or expired
+
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Request password reset email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              email: phong@gmail.com
+      responses:
+        "200":
+          description: Reset email sent (always returns 200 to prevent email enumeration)
+
+  /auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: Reset password using token from email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              token: abc123resettoken
+              newPassword: NewPass@456
+      responses:
+        "200":
+          description: Password reset successfully
+        "400":
+          description: Token invalid or expired
+
+  /auth/change-password:
+    patch:
+      tags: [Auth]
+      summary: Change current user password
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              currentPassword: 123456
+              newPassword: 654321
+      responses:
+        "200":
+          description: Password changed successfully
+        "401":
+          description: Wrong current password
+
+  # ─────────────────────────────────────────
+  # USERS
+  # ─────────────────────────────────────────
+
+  /users/me:
+    get:
+      tags: [Users]
+      summary: Get current user profile
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+
+    patch:
+      tags: [Users]
+      summary: Update current user profile
+      security:
+        - bearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            example:
+              name: Phong Nguyen
+              phone: "0901234567"
+      responses:
+        "200":
+          description: Updated
+
+  # ─────────────────────────────────────────
+  # ADDRESSES
+  # ─────────────────────────────────────────
+
+  /users/me/addresses:
+    get:
+      tags: [Addresses]
+      summary: Get all shipping addresses of current user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+
+    post:
+      tags: [Addresses]
+      summary: Add new shipping address
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              full_name: Phong Nguyen
+              phone: "0901234567"
+              address_line: 123 Nguyễn Huệ
+              ward: Phường Bến Nghé
+              district: Quận 1
+              province: TP. Hồ Chí Minh
+              is_default: true
+      responses:
+        "201":
+          description: Address created
+
+  /users/me/addresses/{id}:
+    put:
+      tags: [Addresses]
+      summary: Update shipping address
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            example:
+              phone: "0909999999"
+              is_default: false
+      responses:
+        "200":
+          description: Updated
+
+    delete:
+      tags: [Addresses]
+      summary: Delete shipping address
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ─────────────────────────────────────────
+  # CATEGORIES
+  # ─────────────────────────────────────────
+
+  /categories:
+    get:
+      tags: [Categories]
+      summary: Get categories
+      responses:
+        "200":
+          description: OK
+
+    post:
+      tags: [Categories]
+      summary: Create category (admin)
+      security:
+        - bearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            example:
+              name: Laptop
+      responses:
+        "201":
+          description: Created
+
+  # ─────────────────────────────────────────
+  # PRODUCTS
+  # ─────────────────────────────────────────
+
+  /products:
+    get:
+      tags: [Products]
+      summary: Get product list
+      parameters:
+        - in: query
+          name: category
+          schema:
+            type: integer
+        - in: query
+          name: search
+          schema:
+            type: string
+        - in: query
+          name: brand
+          schema:
+            type: string
+        - in: query
+          name: min_price
+          schema:
+            type: number
+        - in: query
+          name: max_price
+          schema:
+            type: number
+        - in: query
+          name: sort
+          schema:
+            type: string
+            enum: [price_asc, price_desc, newest, best_seller, top_rated]
+      responses:
+        "200":
+          description: OK
+
+    post:
+      tags: [Products]
+      summary: Create product (admin)
+      security:
+        - bearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            example:
+              name: Macbook M3
+              price: 42000000
+              sale_price: 39000000
+              sale_start: "2025-06-01T00:00:00Z"
+              sale_end: "2025-06-30T23:59:59Z"
+              brand: Apple
+              category_id: 2
+              stock: 5
+              description: Laptop Apple chip M3
+              image_url: https://example.com/mac.jpg
+              specs:
+                cpu: Apple M3
+                ram: 8GB
+                storage: 256GB SSD
+                display: 13.6 inch Liquid Retina
+      responses:
+        "201":
+          description: Created
+
+  /products/{id}:
+    get:
+      tags: [Products]
+      summary: Get product detail
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+
+    put:
+      tags: [Products]
+      summary: Update product (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            example:
+              name: Macbook M3 Pro
+              price: 45000000
+              stock: 4
+      responses:
+        "200":
+          description: Updated
+
+    delete:
+      tags: [Products]
+      summary: Soft delete product (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Product soft deleted
+          # UPDATE products SET deleted_at = NOW() WHERE id = ?
+
+  /products/{id}/restore:
+    patch:
+      tags: [Products]
+      summary: Restore soft deleted product (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Product restored
+          # UPDATE products SET deleted_at = NULL WHERE id = ?
+
+  /products/{id}/force:
+    delete:
+      tags: [Products]
+      summary: Permanently delete product (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted permanently
+          # DELETE FROM products WHERE id = ?
+
+  /products/{id}/images:
+    get:
+      tags: [Products]
+      summary: Get all images of a product
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+
+    post:
+      tags: [Products]
+      summary: Add image to product (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            example:
+              url: https://example.com/mac-side.jpg
+              is_primary: false
+              sort_order: 2
+      responses:
+        "201":
+          description: Image added
+
+  /products/{id}/images/{imageId}:
+    delete:
+      tags: [Products]
+      summary: Remove image from product (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+        - in: path
+          name: imageId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /products/{id}/variants:
+    get:
+      tags: [Products]
+      summary: Get variants of a product (e.g. RAM, color, storage)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              example:
+                success: true
+                data:
+                  - id: 1
+                    sku: MBP-M3-16-512-SLV
+                    attributes:
+                      ram: 16GB
+                      storage: 512GB
+                      color: Silver
+                    price: 49000000
+                    stock: 3
+
+    post:
+      tags: [Products]
+      summary: Add variant to product (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            example:
+              sku: MBP-M3-16-512-SLV
+              attributes:
+                ram: 16GB
+                storage: 512GB
+                color: Silver
+              price: 49000000
+              stock: 3
+      responses:
+        "201":
+          description: Variant created
+
+  /products/{id}/variants/{variantId}:
+    put:
+      tags: [Products]
+      summary: Update variant (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+        - in: path
+          name: variantId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            example:
+              price: 48000000
+              stock: 5
+      responses:
+        "200":
+          description: Updated
+
+    delete:
+      tags: [Products]
+      summary: Delete variant (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+        - in: path
+          name: variantId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ─────────────────────────────────────────
+  # REVIEWS
+  # ─────────────────────────────────────────
+
+  /products/{id}/reviews:
+    get:
+      tags: [Reviews]
+      summary: Get reviews of a product
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+        - in: query
+          name: rating
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 5
+        - in: query
+          name: page
+          schema:
+            type: integer
+        - in: query
+          name: limit
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              example:
+                success: true
+                data:
+                  average_rating: 4.5
+                  total_reviews: 128
+                  reviews:
+                    - id: 1
+                      user_name: Phong
+                      rating: 5
+                      title: Máy rất mượt
+                      body: Dùng được 2 tuần, pin tốt, màn đẹp
+                      created_at: "2025-05-10T09:00:00Z"
+
+    post:
+      tags: [Reviews]
+      summary: Write a review for a product (must have purchased)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              order_id: 42
+              rating: 5
+              title: Máy rất mượt
+              body: Dùng được 2 tuần, pin tốt, màn đẹp
+      responses:
+        "201":
+          description: Review submitted
+        "403":
+          description: User has not purchased this product
+        "409":
+          description: User already reviewed this product
+
+  /reviews/{id}:
+    delete:
+      tags: [Reviews]
+      summary: Delete review (admin or owner)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ─────────────────────────────────────────
+  # CART
+  # ─────────────────────────────────────────
+
+  /cart:
+    get:
+      tags: [Cart]
+      summary: Get user cart
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+
+    delete:
+      tags: [Cart]
+      summary: Clear cart
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Cleared
+
+  /cart/items:
+    post:
+      tags: [Cart]
+      summary: Add item to cart
+      security:
+        - bearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            example:
+              product_id: 5
+              variant_id: 2
+              quantity: 2
+      responses:
+        "201":
+          description: Added
+
+  /cart/items/{id}:
+    put:
+      tags: [Cart]
+      summary: Update cart item quantity
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            example:
+              quantity: 3
+      responses:
+        "200":
+          description: Updated
+
+    delete:
+      tags: [Cart]
+      summary: Remove cart item
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /cart/apply-coupon:
+    post:
+      tags: [Cart]
+      summary: Apply coupon code to cart
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              code: SUMMER20
+      responses:
+        "200":
+          description: Coupon applied
+          content:
+            application/json:
+              example:
+                success: true
+                data:
+                  discount_amount: 500000
+                  new_total: 41500000
+        "400":
+          description: Coupon invalid or expired
+        "409":
+          description: Coupon already applied
+
+  /cart/remove-coupon:
+    delete:
+      tags: [Cart]
+      summary: Remove coupon from cart
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Coupon removed
+
+  # ─────────────────────────────────────────
+  # COUPONS
+  # ─────────────────────────────────────────
+
+  /coupons:
+    get:
+      tags: [Coupons]
+      summary: Get all coupons (admin)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+
+    post:
+      tags: [Coupons]
+      summary: Create coupon (admin)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              code: SUMMER20
+              type: percent
+              # type: percent | fixed
+              value: 20
+              min_order_value: 5000000
+              max_discount_amount: 1000000
+              usage_limit: 100
+              start_date: "2025-06-01T00:00:00Z"
+              end_date: "2025-06-30T23:59:59Z"
+      responses:
+        "201":
+          description: Coupon created
+
+  /coupons/{id}:
+    put:
+      tags: [Coupons]
+      summary: Update coupon (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            example:
+              usage_limit: 200
+              end_date: "2025-07-31T23:59:59Z"
+      responses:
+        "200":
+          description: Updated
+
+    delete:
+      tags: [Coupons]
+      summary: Delete coupon (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ─────────────────────────────────────────
+  # ORDERS
+  # ─────────────────────────────────────────
+
+  /orders:
+    post:
+      tags: [Orders]
+      summary: Create order from cart
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              address_id: 3
+              payment_method: vnpay
+              # payment_method: vnpay | momo | cod
+              note: Giao giờ hành chính
+      responses:
+        "201":
+          description: Order created
+          content:
+            application/json:
+              example:
+                success: true
+                data:
+                  order_id: 101
+                  payment_url: https://sandbox.vnpayment.vn/paymentv2/...
+                  # payment_url chỉ có khi payment_method != cod
+
+    get:
+      tags: [Orders]
+      summary: Get all orders (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [pending, confirmed, shipping, delivered, cancelled, refunded]
+        - in: query
+          name: page
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+
+  /orders/my:
+    get:
+      tags: [Orders]
+      summary: Get my orders
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+
+  /orders/{id}:
+    get:
+      tags: [Orders]
+      summary: Get order detail
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+
+  /orders/{id}/status:
+    patch:
+      tags: [Orders]
+      summary: Update order status (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            example:
+              status: shipping
+              note: Đã bàn giao GHN
+      responses:
+        "200":
+          description: Updated
+
+  /orders/{id}/cancel:
+    patch:
+      tags: [Orders]
+      summary: Cancel order (user — only when status is pending)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            example:
+              reason: Tôi muốn đổi địa chỉ
+      responses:
+        "200":
+          description: Order cancelled
+        "400":
+          description: Cannot cancel order at current status
+
+  # ─────────────────────────────────────────
+  # PAYMENTS
+  # ─────────────────────────────────────────
+
+  /payments/vnpay/callback:
+    get:
+      tags: [Payments]
+      summary: VNPay return URL callback (redirect from VNPay after payment)
+      parameters:
+        - in: query
+          name: vnp_ResponseCode
+          schema:
+            type: string
+        - in: query
+          name: vnp_TxnRef
+          schema:
+            type: string
+        - in: query
+          name: vnp_SecureHash
+          schema:
+            type: string
+      responses:
+        "302":
+          description: Redirect to frontend result page
+
+  /payments/vnpay/ipn:
+    post:
+      tags: [Payments]
+      summary: VNPay IPN — server-to-server webhook to confirm payment
+      # VNPay gọi endpoint này phía backend để xác nhận thanh toán
+      # Backend cần verify chữ ký (SecureHash) trước khi cập nhật đơn hàng
+      requestBody:
+        content:
+          application/json:
+            example:
+              vnp_ResponseCode: "00"
+              vnp_TxnRef: "ORDER_101"
+              vnp_Amount: 4200000000
+              vnp_SecureHash: abc123...
+      responses:
+        "200":
+          description: IPN received
+          content:
+            application/json:
+              example:
+                RspCode: "00"
+                Message: Confirm Success
+
+  /payments/momo/callback:
+    post:
+      tags: [Payments]
+      summary: MoMo IPN webhook
+      requestBody:
+        content:
+          application/json:
+            example:
+              orderId: ORDER_101
+              resultCode: 0
+              signature: abc123...
+      responses:
+        "200":
+          description: OK
+
+  /payments/{orderId}:
+    get:
+      tags: [Payments]
+      summary: Get payment status of an order
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: orderId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              example:
+                success: true
+                data:
+                  order_id: 101
+                  payment_method: vnpay
+                  payment_status: paid
+                  # payment_status: pending | paid | failed | refunded
+                  paid_at: "2025-05-20T10:15:00Z"
+                  transaction_id: VNP_TXN_20250520
+
+  # ─────────────────────────────────────────
+  # RETURNS / REFUNDS
+  # ─────────────────────────────────────────
+
+  /orders/{id}/return:
+    post:
+      tags: [Returns]
+      summary: Request return or refund for an order
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              reason: Sản phẩm bị lỗi màn hình
+              items:
+                - order_item_id: 5
+                  quantity: 1
+              evidence_urls:
+                - https://example.com/evidence1.jpg
+      responses:
+        "201":
+          description: Return request submitted
+        "400":
+          description: Order not eligible for return (outside return window or wrong status)
+
+  /returns:
+    get:
+      tags: [Returns]
+      summary: Get all return requests (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [pending, approved, rejected, refunded]
+      responses:
+        "200":
+          description: OK
+
+  /returns/my:
+    get:
+      tags: [Returns]
+      summary: Get my return requests
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+
+  /returns/{id}/status:
+    patch:
+      tags: [Returns]
+      summary: Update return request status (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            example:
+              status: approved
+              admin_note: Đã xác nhận lỗi, sẽ hoàn tiền trong 3-5 ngày làm việc
+      responses:
+        "200":
+          description: Return status updated
